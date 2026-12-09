@@ -75,6 +75,15 @@ int main() {
   f.close();
   expect(contents(fs, "/blobs") == "EE", "remove then open writes a file afresh");
 
+  // A rename replaces an existing target, as a safe settings write relies on.
+  f = fs.open("/prefs.tmp", FILE_O_WRITE);
+  f.write((const uint8_t*)"NEW", 3);
+  f.close();
+  expect(fs.rename("/prefs.tmp", "/blobs"), "rename succeeds over an existing file");
+  expect(contents(fs, "/blobs") == "NEW", "the renamed file replaces the target");
+  expect(!fs.exists("/prefs.tmp"), "the old name is gone after a rename");
+  expect(!fs.rename("/missing", "/other"), "renaming a missing file fails");
+
   fs.remove("/blobs");
   rmdir(dir);
   if (failures) return 1;
