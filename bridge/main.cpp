@@ -95,6 +95,8 @@ constexpr uint8_t kCapFrameFailed = 0x01; // stats byte 47: this bridge takes kF
 constexpr uint8_t kCapNoLock = 0x02;      // and its chip reads failure 3 as never locked onto
 constexpr uint8_t kCapRxFaults = 0x04;    // and failures 4-6: no CRC, the next header before/during the read
 constexpr uint8_t kCapFrameStarted = 0x08; // and kFrameStarted
+constexpr uint8_t kSignal = 0x0C;       // host -> node: what the next frame measured
+constexpr uint8_t kCapSignal = 0x10;    // and kSignal
 
 sock_t gFd = BAD_SOCK;
 std::deque<uint8_t> gConsoleIn;
@@ -320,6 +322,18 @@ int main(int argc, char** argv) {
         }
         break;
 
+      case kSignal:
+        // [rssi:2][snr:2], int16 big-endian quarter-dBs: what the engine said
+        // the next frame measured on arrival, for GetPacketStatus to read back.
+        // Without it every frame reads the chip's defaults and every link the
+        // firmware ranks by SNR looks the same.
+        if (n >= 4) {
+          int16_t rssi = (int16_t)(((uint16_t)payload[0] << 8) | payload[1]);
+          int16_t snr = (int16_t)(((uint16_t)payload[2] << 8) | payload[3]);
+          sim_hal.chip().setLastSignal(rssi / 4.0f, snr / 4.0f);
+        }
+        break;
+
       case kTxDone:
         sim_hal.chip().transmitFinished();
         break;
@@ -450,7 +464,8 @@ int main(int argc, char** argv) {
           // A chip older than ABI 1.7 reads failure 3 as a CRC error, so the
           // engine sends it only where this bit says the chip knows better.
           // Failures 4 to 6 need ABI 1.8 and kFrameStarted 1.9, which the vendored chip is.
-          sb[47] = kCapFrameFailed | kCapNoLock | kCapRxFaults | kCapFrameStarted;
+          // kSignal needs only setLastSignal, which every version has.
+          sb[47] = kCapFrameFailed | kCapNoLock | kCapRxFaults | kCapFrameStarted | kCapSignal;
           writeMsg(gFd, kRadioStats, sb, sizeof(sb));
         }
         if (!writeMsg(gFd, kAck, payload.data(), 4)) goto done;
