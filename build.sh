@@ -8,6 +8,9 @@
 #
 #   MESHCORE=path/to/MeshCore CRYPTO=path/to/Crypto ./build.sh <role> [outdir]
 #
+# RADIOLIB=path/to/RadioLib builds against that RadioLib instead of the vendored
+# one, for a checkout that pins a different version.
+#
 # <role> is a directory name under MeshCore's examples/. It is not validated
 # against a list, because there is no list: a node is a node, and which
 # application it runs is the only thing that makes it a repeater rather than a
@@ -99,7 +102,31 @@ bin="$out/meshcore-$role-$os-$arch$exe"
 # RadioLib is vendored (MIT, see vendor/RadioLib/VENDORED.md) and compiled in,
 # so MeshCore's own radio driver runs against the library it was written for
 # rather than against a stand-in of ours.
-radiolib="$root/vendor/RadioLib/src"
+#
+# "The library it was written for" is whatever the checkout pins, and a fork can
+# pin a newer RadioLib than upstream MeshCore does: its driver then calls members
+# the vendored copy does not have, and the host variant fails to compile with
+# nothing to say why. RADIOLIB names another copy, unmodified, at the top of the
+# library or at its src/; the caller fetches the pinned version and sets it.
+vendored_radiolib=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/vendor/RadioLib/library.json" | head -1)
+# The pin is either a registry version (jgromes/RadioLib @ 7.8.1) or a git ref
+# (https://github.com/jgromes/RadioLib[.git]#<commit>); commented lines are not pins.
+pinned_radiolib=$(grep -v '^[[:space:]]*;' "$MESHCORE/platformio.ini" 2>/dev/null |
+  sed -n -e 's/.*jgromes\/RadioLib *@ *\^*\([0-9][0-9.]*\).*/\1/p' \
+         -e 's/.*jgromes\/RadioLib\(\.git\)\{0,1\}#\([0-9A-Za-z._-]*\).*/\2/p' | head -1)
+if [ -n "${RADIOLIB:-}" ]; then
+  if [ -d "$RADIOLIB/src" ]; then radiolib="$RADIOLIB/src"; else radiolib="$RADIOLIB"; fi
+  if [ ! -f "$radiolib/RadioLib.h" ]; then
+    echo "build.sh: RADIOLIB=$RADIOLIB holds no RadioLib.h" >&2
+    exit 2
+  fi
+else
+  radiolib="$root/vendor/RadioLib/src"
+  if [ -n "$pinned_radiolib" ] && [ "$pinned_radiolib" != "$vendored_radiolib" ]; then
+    echo "build.sh: this checkout pins RadioLib $pinned_radiolib; building against the vendored $vendored_radiolib." >&2
+    echo "build.sh: if the host variant fails to compile, set RADIOLIB to a RadioLib $pinned_radiolib checkout." >&2
+  fi
+fi
 inc=(-I "$variant" "${vsx_inc[@]}" -I "$MESHCORE/src" -I "$src" -I "$CRYPTO" -I "$MESHCORE/lib/ed25519" -I "$radiolib")
 # -O2, not -Os: this build exists to be fast, and it is also the build whose
 # results get compared against the emulated one. Optimisation level is exactly
