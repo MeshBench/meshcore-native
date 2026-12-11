@@ -31,6 +31,11 @@ inline uint32_t micros() { return g_sim_millis * 1000; }
 inline void delay(uint32_t) {}
 inline void delayMicroseconds(uint32_t) {}
 inline void yield() {}
+// The firmware masks interrupts around state its radio ISR also touches. Here
+// the "ISR" is a callback the bridge makes between loop() calls, on the same
+// thread, so nothing can interleave and there is nothing to mask.
+inline void noInterrupts() {}
+inline void interrupts() {}
 
 inline void pinMode(int, int) {}
 inline void digitalWrite(int, int) {}

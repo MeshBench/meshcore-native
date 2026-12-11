@@ -165,6 +165,15 @@ class Adafruit_LittleFS {
   }
   bool mkdir(const char* path) { return ensureDir(full(path)); }
   bool remove(const char* path) { return ::remove(full(path).c_str()) == 0; }
+  // Firmware that writes a settings file safely writes a temporary and renames
+  // it over the old one, so the rename has to replace an existing target, as
+  // LittleFS's does. POSIX rename() does; the target's directory may be new.
+  bool rename(const char* from, const char* to) {
+    std::string t = full(to);
+    auto slash = t.find_last_of('/');
+    if (slash != std::string::npos) ensureDir(t.substr(0, slash));
+    return ::rename(full(from).c_str(), t.c_str()) == 0;
+  }
 
   File open(const char* path, const char* mode = FILE_O_READ) {
     std::string p = full(path);
