@@ -110,10 +110,10 @@ bin="$out/meshcore-$role-$os-$arch$exe"
 # library or at its src/; the caller fetches the pinned version and sets it.
 vendored_radiolib=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/vendor/RadioLib/library.json" | head -1)
 # The pin is either a registry version (jgromes/RadioLib @ 7.8.1) or a git ref
-# (https://github.com/jgromes/RadioLib.git#<commit>); commented lines are not pins.
+# (https://github.com/jgromes/RadioLib[.git]#<commit>); commented lines are not pins.
 pinned_radiolib=$(grep -v '^[[:space:]]*;' "$MESHCORE/platformio.ini" 2>/dev/null |
   sed -n -e 's/.*jgromes\/RadioLib *@ *\^*\([0-9][0-9.]*\).*/\1/p' \
-         -e 's/.*jgromes\/RadioLib\.git#\([0-9A-Za-z._-]*\).*/\1/p' | head -1)
+         -e 's/.*jgromes\/RadioLib\(\.git\)\{0,1\}#\([0-9A-Za-z._-]*\).*/\2/p' | head -1)
 if [ -n "${RADIOLIB:-}" ]; then
   if [ -d "$RADIOLIB/src" ]; then radiolib="$RADIOLIB/src"; else radiolib="$RADIOLIB"; fi
   if [ ! -f "$radiolib/RadioLib.h" ]; then
