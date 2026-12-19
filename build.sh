@@ -250,6 +250,15 @@ if ! "$CXX" -o "$bin" "${objs[@]}" ${extra_link[@]+"${extra_link[@]}"} 2>"$obj/l
   echo "build.sh: $role does not link for a host on this MeshCore version." >&2
   echo "Unresolved after dropping ${#skipped[@]} board-specific sources:" >&2
   grep -o "undefined reference to \`[^']*'" "$obj/link.log" | sort -u | head -20 >&2
+  # A dropped source is usually a board driver, but a missing symbol means one
+  # was not, and the reason it was dropped is the real error. Each source's
+  # compiler output is kept beside its object; say the first complaint of each.
+  echo "Sources that did not compile, with the compiler's first error:" >&2
+  for s in "${skipped[@]}"; do
+    o="$obj/$(echo "$s" | tr '/' '_' | sed 's/\.cpp$/.o/')"
+    e=$(grep -m1 "error" "$o.log" 2>/dev/null | sed "s|$MESHCORE/||")
+    echo "  $s: ${e:-no error recorded}" >&2
+  done
   exit 3
 fi
 
