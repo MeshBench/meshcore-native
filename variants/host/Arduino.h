@@ -80,3 +80,23 @@ class SPIClass {
   void setPins(int, int, int) {}
 };
 extern SPIClass SPI;
+
+// The nRF52's reset-reason bits (POWER->RESETREAS), as its MDK names them.
+//
+// The host build defines NRF52_PLATFORM, and MeshCore's repeater and room
+// server read these masks under it to say why the board last restarted. On a
+// real board they come in with the MDK through Arduino.h; here there is no MDK,
+// so MeshCore releases that use them did not compile at all. The host board
+// reports no reset reason (MainBoard::getResetReason answers 0), so every test
+// against them is false, as it is on a board that was simply powered on.
+#ifndef POWER_RESETREAS_RESETPIN_Msk
+#define POWER_RESETREAS_RESETPIN_Msk (0x1UL)
+#define POWER_RESETREAS_DOG_Msk (0x2UL)
+#define POWER_RESETREAS_SREQ_Msk (0x4UL)
+#define POWER_RESETREAS_LOCKUP_Msk (0x8UL)
+#define POWER_RESETREAS_OFF_Msk (0x10000UL)
+#define POWER_RESETREAS_LPCOMP_Msk (0x20000UL)
+#define POWER_RESETREAS_DIF_Msk (0x40000UL)
+#define POWER_RESETREAS_NFC_Msk (0x80000UL)
+#define POWER_RESETREAS_VBUS_Msk (0x100000UL)
+#endif
