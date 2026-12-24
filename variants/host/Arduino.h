@@ -100,3 +100,12 @@ extern SPIClass SPI;
 #define POWER_RESETREAS_NFC_Msk (0x80000UL)
 #define POWER_RESETREAS_VBUS_Msk (0x100000UL)
 #endif
+
+// FreeRTOS's tick, which MeshCore measures elapsed time in under
+// NRF52_PLATFORM because an nRF52's millis() is worked out from it. Here the
+// simulator's clock is the only one, so a tick is one of its milliseconds and
+// the rate says so: what MeshCore computes from the pair is exact.
+#ifndef configTICK_RATE_HZ
+#define configTICK_RATE_HZ 1000
+#endif
+inline uint32_t xTaskGetTickCount() { return g_sim_millis; }
