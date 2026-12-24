@@ -153,6 +153,11 @@ class Adafruit_LittleFS {
   }
 
   // The companion reads block geometry off this to report free space.
+  // Held around a walk of the blocks, so a write from another task cannot move
+  // them underneath it. A node here is one thread, and there is nobody to wait
+  // for.
+  void _lockFS() {}
+  void _unlockFS() {}
   lfs* _getFS() {
     fs_.cfg = lfs_host_config();
     fs_.root = root_;

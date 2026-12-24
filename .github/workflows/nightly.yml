@@ -1,0 +1,51 @@
+# Does MeshCore's development branch still build for the host?
+#
+# pr.yml asks whether a change here compiles against upstream's default branch.
+# Nothing asked the other question: whether a change *upstream* still compiles
+# here. MeshCore's dev branch moves daily, and a symbol it starts using that the
+# host variant does not provide (an nRF register mask, say) breaks every native
+# build of it. Found by somebody trying to test a pull request, that costs an
+# afternoon; found here, it costs a red row the next morning.
+#
+# Upstream's dev and the fork's dev, every role this repository builds. Once a
+# night, and on the button.
+name: nightly
+
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+
+jobs:
+  dev:
+    name: ${{ matrix.repo }} dev, ${{ matrix.role }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [meshcore-dev/MeshCore, A13xB0/MeshCore]
+        role: [simple_repeater, companion_radio, simple_room_server]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: MeshCore dev and its crypto dependency
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch dev --filter=blob:none "https://github.com/${{ matrix.repo }}" MeshCore
+          echo "MeshCore at $(git -C MeshCore rev-parse --short HEAD)"
+          git clone --depth 1 https://github.com/rweather/arduinolibs arduinolibs
+
+      - name: Build ${{ matrix.role }}
+        env:
+          MESHCORE: ${{ github.workspace }}/MeshCore
+          CRYPTO: ${{ github.workspace }}/arduinolibs/libraries/Crypto
+        run: ./build.sh ${{ matrix.role }} out
+
+      - name: It is an executable, not an empty file
+        run: |
+          set -euo pipefail
+          bin=$(find out -name 'meshcore-${{ matrix.role }}-*' -type f)
+          test -x "$bin"
+          file "$bin"
