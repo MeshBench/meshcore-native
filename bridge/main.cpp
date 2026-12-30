@@ -345,6 +345,12 @@ int main(int argc, char** argv) {
         // strongly each arrives here. Sent immediately before the tick it
         // applies to, so the node reads the channel as it was at that instant
         // rather than as it was a tick ago.
+        //
+        // The power in the channel follows as int16 quarter-dBm, which is what
+        // the firmware's noise floor and interference threshold read.
+        if (n >= 3) {
+          sim_hal.chip().setChannelLevel((int16_t)(((uint16_t)payload[1] << 8) | payload[2]) / 4.0f);
+        }
         sim_hal.chip().setChannelBusy(!payload.empty() && payload[0] != 0);
         break;
 
