@@ -97,6 +97,7 @@ constexpr uint8_t kCapRxFaults = 0x04;    // and failures 4-6: no CRC, the next 
 constexpr uint8_t kCapFrameStarted = 0x08; // and kFrameStarted
 constexpr uint8_t kSignal = 0x0C;       // host -> node: what the next frame measured
 constexpr uint8_t kCapSignal = 0x10;    // and kSignal
+constexpr uint8_t kCapNetwork = 0x20;   // and the record ends with the sync word and IQ sense
 
 sock_t gFd = BAD_SOCK;
 std::deque<uint8_t> gConsoleIn;
@@ -416,7 +417,7 @@ int main(int argc, char** argv) {
           // make every comparison between them a comparison of our own code.
           auto& c = sim_hal.chip();
           uint32_t st[4] = {c.irqReads(), c.busyReads(), c.busyMs(), c.spuriousRaises()};
-          uint8_t sb[48];
+          uint8_t sb[51];
           for (int k = 0; k < 4; k++) {
             sb[k*4+0] = (uint8_t)(st[k] >> 24); sb[k*4+1] = (uint8_t)(st[k] >> 16);
             sb[k*4+2] = (uint8_t)(st[k] >> 8);  sb[k*4+3] = (uint8_t)st[k];
@@ -465,7 +466,11 @@ int main(int argc, char** argv) {
           // engine sends it only where this bit says the chip knows better.
           // Failures 4 to 6 need ABI 1.8 and kFrameStarted 1.9, which the vendored chip is.
           // kSignal needs only setLastSignal, which every version has.
-          sb[47] = kCapFrameFailed | kCapNoLock | kCapRxFaults | kCapFrameStarted | kCapSignal;
+          sb[47] = kCapFrameFailed | kCapNoLock | kCapRxFaults | kCapFrameStarted | kCapSignal |
+                   kCapNetwork;
+          // The tail kCapNetwork promises: which network the radio is on.
+          put16(48, c.syncWord());
+          sb[50] = c.invertIq() ? 1 : 0;
           writeMsg(gFd, kRadioStats, sb, sizeof(sb));
         }
         if (!writeMsg(gFd, kAck, payload.data(), 4)) goto done;
