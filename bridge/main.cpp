@@ -97,7 +97,10 @@ constexpr uint8_t kCapRxFaults = 0x04;    // and failures 4-6: no CRC, the next 
 constexpr uint8_t kCapFrameStarted = 0x08; // and kFrameStarted
 constexpr uint8_t kSignal = 0x0C;       // host -> node: what the next frame measured
 constexpr uint8_t kCapSignal = 0x10;    // and kSignal
-constexpr uint8_t kCapNetwork = 0x20;   // and the record ends with the sync word and IQ sense
+constexpr uint8_t kCapNetwork = 0x20;   // and the record ends with the sync word and flags
+// From the lowest bit: inverted IQ, the rest are filled in, no header, no CRC,
+// low data rate optimisation.
+constexpr uint8_t kFramingReported = 0x02;
 
 sock_t gFd = BAD_SOCK;
 std::deque<uint8_t> gConsoleIn;
@@ -476,7 +479,8 @@ int main(int argc, char** argv) {
                    kCapNetwork;
           // The tail kCapNetwork promises: which network the radio is on.
           put16(48, c.syncWord());
-          sb[50] = c.invertIq() ? 1 : 0;
+          sb[50] = (c.invertIq() ? 0x01 : 0) | kFramingReported | (c.headerImplicit() ? 0x04 : 0) |
+                   (c.crcOn() ? 0 : 0x08) | (c.lowDataRateOptimize() ? 0x10 : 0);
           writeMsg(gFd, kRadioStats, sb, sizeof(sb));
         }
         if (!writeMsg(gFd, kAck, payload.data(), 4)) goto done;
